@@ -1550,7 +1550,145 @@ function toggleExpanded(name){
   else expanded.add(name);
   render();
 }
+/* ---------------- Mobile table (≤640px) ---------------- */
+const MOBILE_QUERY = window.matchMedia('(max-width: 640px)');
+const METRIC_KEY = 'rs3pt-mobile-metric';
+const tableTools = $('#tableTools');
+const metricBtn = $('#metricBtn');
+const metricBtnLabel = $('#metricBtnLabel');
+const metricMenu = $('#metricMenu');
+const metricWrap = $('#metricWrap');
+const advancedMobileBtn = $('#advancedMobileBtn');
+function isMobile(){ return MOBILE_QUERY.matches; }
+/** On phones every column is available (Advanced decides whether the advanced ones are included). */
+function mobileColumns(){
+  const adv = advancedColumnsOn();
+  return COLUMN_DEFS.filter(col => !ADVANCED_COLUMN_IDS.includes(col.id) || adv);
+}
+function metricOptions(){ return mobileColumns().filter(col => col.numeric); }
+function mobileMetric(){
+  let id = 'gain';
+  try{ id = localStorage.getItem(METRIC_KEY) || 'gain'; }catch(e){}
+  return metricOptions().find(col => col.id === id) || COLUMN_DEFS.find(col => col.id === 'gain');
+}
+function metricLabel(col){ return col.id === 'total' ? 'Value' : (col.id === 'current' ? 'Price' : (col.menu || col.label)); }
+function setMobileMetric(id){
+  try{ localStorage.setItem(METRIC_KEY, id); }catch(e){}
+  closeMetricMenu();
+  render();
+}
+function closeMetricMenu(){
+  metricMenu.hidden = true;
+  metricBtn.setAttribute('aria-expanded', 'false');
+}
+function buildMetricMenu(){
+  const current = mobileMetric();
+  metricMenu.replaceChildren(el('div', 'menu-note', 'Show in the second column'));
+  metricOptions().forEach(col => {
+    const b = el('button', null, metricLabel(col));
+    b.type = 'button';
+    b.setAttribute('role', 'menuitemradio');
+    b.setAttribute('aria-checked', col.id === current.id ? 'true' : 'false');
+    b.dataset.metric = col.id;
+    b.addEventListener('click', (e) => { e.stopPropagation(); setMobileMetric(col.id); });
+    metricMenu.appendChild(b);
+  });
+}
+metricBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = metricMenu.hidden;
+  closeExport();
+  closeColumns();
+  closeRowMenu();
+  if(open) buildMetricMenu();
+  metricMenu.hidden = !open;
+  metricBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+advancedMobileBtn.addEventListener('click', () => setAdvanced(!advancedColumnsOn()));
+document.addEventListener('click', (e) => { if(!metricWrap.contains(e.target)) closeMetricMenu(); });
+document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeMetricMenu(); });
+MOBILE_QUERY.addEventListener('change', () => { closeMetricMenu(); closeRowMenu(); render(); });
+
+function detailActions(p){
+  const bar = el('div', 'detail-actions');
+  const edit = el('button', 'btn', 'Edit');
+  edit.type = 'button';
+  edit.addEventListener('click', (e) => { e.stopPropagation(); if(sync.ensureCanEdit()) openEdit(p); });
+  bar.appendChild(edit);
+  const hist = historyCache.get(p.name);
+  if(hist && hist.points && hist.points.length){
+    const h = el('button', 'btn', 'Price history');
+    h.type = 'button';
+    h.addEventListener('click', (e) => { e.stopPropagation(); openHistory(p); });
+    bar.appendChild(h);
+  }
+  const remove = el('button', 'btn btn-danger', 'Remove');
+  remove.type = 'button';
+  remove.setAttribute('aria-label', 'Remove ' + p.name);
+  remove.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if(!sync.ensureCanEdit()) return;
+    // Inline confirm (a floating menu would close as soon as the phone scrolls).
+    const note = el('span', 'detail-confirm', 'Remove ' + p.name + ' from the ledger?');
+    const yes = el('button', 'btn btn-danger', 'Confirm remove');
+    yes.type = 'button';
+    yes.addEventListener('click', (ev) => { ev.stopPropagation(); removeItem(p.name); });
+    const no = el('button', 'btn', 'Cancel');
+    no.type = 'button';
+    no.addEventListener('click', (ev) => { ev.stopPropagation(); bar.replaceWith(detailActions(p)); });
+    bar.replaceChildren(note, yes, no);
+    yes.focus();
+  });
+  bar.appendChild(remove);
+  return bar;
+}
+function renderMobileTable(){
+  const totals = portfolioTotals();
+  const metric = mobileMetric();
+  metricBtnLabel.textContent = metricLabel(metric);
+  const adv = advancedColumnsOn();
+  advancedMobileBtn.setAttribute('aria-pressed', adv ? 'true' : 'false');
+  const headRow = document.createElement('tr');
+  headRow.appendChild(headerCell({ id: 'item', label: 'Item', numeric: false, sortKey: 'name' }));
+  headRow.appendChild(headerCell({ ...metric, label: metricLabel(metric) }));
+  itemsHead.replaceChildren(headRow);
+  const details = mobileColumns();
+  const sorted = portfolio.slice().sort((a, b) => compareItems(a, b, totals.total));
+  const body = document.createDocumentFragment();
+  sorted.forEach(p => {
+    const tr = document.createElement('tr');
+    const pending = sync.getState().pendingIds[p.name.toLowerCase()] || sync.getState().pendingIds['*import*'];
+    tr.className = 'item-row' + (expanded.has(p.name) ? ' is-open' : '') + (pending ? ' is-pending' : '');
+    tr.dataset.item = p.name;
+    tr.appendChild(itemCell(p, true));
+    const td = dataCell(metric, p, totals.total);
+    td.classList.remove('col-extra');
+    td.classList.add('col-keep');
+    tr.appendChild(td);
+    tr.addEventListener('click', (e) => {
+      if(e.target.closest('button, a, input')) return;
+      toggleExpanded(p.name);
+    });
+    body.appendChild(tr);
+    const detail = detailRow(p, details, 2, totals.total);
+    detail.querySelector('td').appendChild(detailActions(p));
+    body.appendChild(detail);
+  });
+  itemsBody.replaceChildren(body);
+  const hasItems = portfolio.length > 0;
+  tableWrap.hidden = !hasItems;
+  tableTools.hidden = !hasItems;
+  emptyState.hidden = hasItems;
+}
+
 function renderTable(){
+  const ledgerTable = itemsHead.closest('table');
+  ledgerTable.classList.toggle('is-mobile', isMobile());
+  if(isMobile()){
+    renderMobileTable();
+    return;
+  }
+  tableTools.hidden = true;
   const cols = visibleColumns();
   const totals = portfolioTotals();
   const headRow = document.createElement('tr');

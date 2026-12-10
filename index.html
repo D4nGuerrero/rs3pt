@@ -580,6 +580,43 @@
     .toasts{bottom:12px;}
     .readonly-note .btn{width:100%;justify-content:center;}
   }
+  /* ---- Mobile layout (≤640px): compact summary, 2-column table, tap a row for everything ---- */
+  .table-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px 6px;}
+  .table-tools-title{font-size:.78rem;color:var(--muted);font-weight:600;letter-spacing:.02em;}
+  .table-tools-actions{display:flex;align-items:center;gap:6px;}
+  .icon-btn{
+    width:32px;height:32px;display:grid;place-items:center;flex:none;
+    background:rgba(18,15,13,.72);border:1px solid var(--line-strong);border-radius:999px;color:var(--muted);
+  }
+  .icon-btn svg{width:15px;height:15px;display:block;}
+  .icon-btn:hover{color:var(--text);border-color:rgba(255,236,210,.28);}
+  .icon-btn[aria-pressed="true"]{color:var(--gold-2);border-color:var(--gold);background:rgba(226,179,74,.1);}
+  .metric-switch{padding:7px 11px;}
+  #metricMenu{min-width:200px;max-height:min(60vh,380px);overflow:auto;}
+  #metricMenu button[aria-checked="true"]{color:var(--gold-2);}
+  #metricMenu button[aria-checked="true"]::after{content:"✓";margin-left:auto;}
+  .detail-actions{display:flex;gap:8px;flex-wrap:wrap;padding:10px 4px 4px 8px;border-top:1px solid var(--line);margin-top:8px;}
+  .detail-actions .btn{padding:7px 12px;}
+  .lbl-short{display:none;}
+  @media (max-width:640px){ .lbl-long{display:none;} .lbl-short{display:inline;} }
+  .detail-confirm{flex:1 1 100%;font-size:.78rem;color:var(--muted);}
+  .detail-actions .btn-danger{color:#e7b2ae;border-color:rgba(240,68,68,.35);}
+  @media (max-width:640px){
+    #advancedBtn,#columnsWrap{display:none !important;}
+    .summary{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;}
+    .metric{padding:8px 7px;min-height:0;border-radius:12px;gap:0;flex-direction:column;align-items:flex-start;justify-content:center;}
+    .metric-icon,.metric-exact{display:none !important;}
+    .metric-copy{width:100%;}
+    .metric-label{font-size:.6rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .metric-value,.metric-primary .metric-value{font-size:.92rem;line-height:1.15;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .table-tools:not([hidden]) ~ .table-scroll .ledger thead th{padding-top:4px;}
+    .ledger.is-mobile th,.ledger.is-mobile td{padding:10px 8px;}
+    .ledger.is-mobile tr.item-row{cursor:pointer;}
+    .ledger.is-mobile .detail-grid{grid-template-columns:1fr;padding-left:8px;}
+    .ledger.is-mobile .detail-row:not([hidden]) td{animation:detail-in .18s ease-out;}
+  }
+  @keyframes detail-in{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
+  @media (prefers-reduced-motion:reduce){ .ledger.is-mobile .detail-row td{animation:none !important;} }
 </style>
 </head>
 <body>
@@ -671,7 +708,7 @@
         </svg>
       </div>
       <div class="metric-copy">
-        <div class="metric-label">Total portfolio value</div>
+        <div class="metric-label"><span class="lbl-long">Total portfolio value</span><span class="lbl-short">Total value</span></div>
         <div class="metric-value" id="totalValue">0 gp</div>
         <div class="metric-exact" id="totalExact" hidden></div>
       </div>
@@ -746,6 +783,29 @@
         </div>
         <div class="status-msg" id="statusMsg" role="status"></div>
       </form>
+    </div>
+
+    <div class="table-tools" id="tableTools" hidden>
+      <span class="table-tools-title">Holdings</span>
+      <div class="table-tools-actions">
+        <button class="icon-btn" id="advancedMobileBtn" type="button" aria-pressed="false" aria-label="Advanced columns (24h, 7d, 30-day trend, cost basis, allocation)" title="Advanced columns">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 4.2h12M2 8h12M2 11.8h12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="5.5" cy="4.2" r="1.45" fill="currentColor"/>
+            <circle cx="10.6" cy="8" r="1.45" fill="currentColor"/>
+            <circle cx="7" cy="11.8" r="1.45" fill="currentColor"/>
+          </svg>
+        </button>
+        <div class="menu-wrap" id="metricWrap">
+          <button class="btn metric-switch" id="metricBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Change the second column">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 5h9.5M10 2.5 12.5 5 10 7.5M13 11H3.5M6 8.5 3.5 11 6 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span id="metricBtnLabel">Gain / Loss</span>
+          </button>
+          <div class="menu" id="metricMenu" role="menu" hidden></div>
+        </div>
+      </div>
     </div>
 
     <div class="table-scroll" id="tableWrap" hidden>
