@@ -610,12 +610,17 @@
   .live-toggle[aria-checked="true"] .live-dot{background:var(--green);animation:pulse 1.6s ease-in-out infinite;}
   .live-note{font-size:.72rem;color:var(--muted);}
   .live-stack{align-items:flex-end;}
+  .live-price-line{display:inline-flex;align-items:center;gap:5px;}
+  .stale-tag{font-size:.6rem;font-weight:600;line-height:1;padding:2px 5px;border-radius:999px;color:var(--gold-2);border:1px solid rgba(226,179,74,.45);background:rgba(226,179,74,.1);letter-spacing:.02em;}
+  .stale-summary{display:inline-block;margin-top:4px;font-size:.66rem;font-weight:600;line-height:1;padding:2px 6px;border-radius:999px;color:var(--gold-2);border:1px solid rgba(226,179,74,.45);background:rgba(226,179,74,.1);}
+  .stale-summary[hidden]{display:none;}
+  @media (max-width:640px){ .stale-tag{font-size:.56rem;padding:1px 4px;} .stale-summary{font-size:.56rem;margin-top:3px;padding:1px 4px;} }
   body.basis-live .metric:not(.metric-cost) .metric-label::after{content:" · live";color:var(--green);}
   @media (min-width:641px){ .ledger th,.ledger td{padding-left:8px;padding-right:8px;} }
   @media (max-width:640px){
     .basis-bar{gap:6px 10px;margin-bottom:8px;}
     .live-note{font-size:.66rem;flex:1 1 100%;}
-    body.basis-live .metric-label::after{content:"";}
+    body.basis-live .metric:not(.metric-cost) .metric-label::after{content:"";}
     body.basis-live .summary .metric{border-color:rgba(61,206,116,.35);}
   }
   @media (prefers-reduced-motion:reduce){ .knob,.switch{transition:none;} .live-dot{animation:none !important;} }
@@ -741,6 +746,7 @@
         <div class="metric-label"><span class="lbl-long">Total portfolio value</span><span class="lbl-short">Total value</span></div>
         <div class="metric-value" id="totalValue">0 gp</div>
         <div class="metric-exact" id="totalExact" hidden></div>
+        <div class="stale-summary" id="staleSummary" hidden></div>
       </div>
     </div>
     <div class="metric metric-cost">

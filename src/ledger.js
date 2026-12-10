@@ -1,5 +1,6 @@
 import { createSyncEngine } from './sync/syncEngine';
 import { normalizeItems } from './sync/ledgerOps';
+import { newestTradeTime, isStaleTrade } from './liveStale';
 
 // Dropbox is the source of truth for the ledger; this device keeps a read-only cache.
 const sync = createSyncEngine();
@@ -221,6 +222,9 @@ const LIVE_URL = 'https://prices.runescape.wiki/api/v2/rs/latest';
 const LIVE_TTL = 60000;
 const LIVE_CACHE_KEY = 'rs3pt-live-cache';
 const BASIS_KEY = 'rs3pt-price-basis';
+// Live prices whose newest GE trade is older than this are marked "stale" (the live midpoint is still used).
+const LIVE_STALE_DAYS = 7;
+const LIVE_STALE_MS = LIVE_STALE_DAYS * 86400000;
 let liveData = null;   // { fetchedAt, data: { [id]: {high, highTime, low, lowTime} } }
 let liveFetch = null;
 try{ const c = JSON.parse(localStorage.getItem(LIVE_CACHE_KEY)); if(c && c.data) liveData = c; }catch(e){}
@@ -234,6 +238,15 @@ function liveFor(p){
   return mid ? { high, low, mid, highTime: num(d.highTime) * 1000, lowTime: num(d.lowTime) * 1000 } : null;
 }
 function livePrice(p){ const l = liveFor(p); return l ? l.mid : null; }
+/** Time (ms) of the newer of the last instant buy and last instant sell, or 0 if unknown. */
+function liveTradeTime(l){ return l ? newestTradeTime(l.highTime, l.lowTime) : 0; }
+function isLiveStale(l, nowMs){ return !!l && isStaleTrade(l.highTime, l.lowTime, LIVE_STALE_MS, nowMs || Date.now()); }
+function staleTitle(l){ return 'Last GE trade ' + agoText(liveTradeTime(l)); }
+function staleTag(l){
+  const tag = el('span', 'stale-tag', 'stale');
+  tag.title = staleTitle(l);
+  return tag;
+}
 /** Price used for value / gain / allocation / summary: live midpoint when the toggle is on and a live price exists. */
 function valuePrice(p){
   if(useLiveBasis()){ const l = livePrice(p); if(l) return l; }
@@ -1510,7 +1523,10 @@ function dataContent(col, p, totalValue){
     const amount = !l ? 0 : (col.id === 'live' ? l.mid : (col.id === 'liveBuy' ? l.high : l.low));
     if(!l || !amount) return el('span', 'flat', '—');
     const stack = el('span', 'stack live-stack');
-    stack.appendChild(el('span', null, abbreviate(amount)));
+    const priceLine = el('span', 'live-price-line');
+    priceLine.appendChild(el('span', null, abbreviate(amount)));
+    if(isLiveStale(l)) priceLine.appendChild(staleTag(l));
+    stack.appendChild(priceLine);
     const when = col.id === 'live' ? Math.max(l.highTime, l.lowTime) : (col.id === 'liveBuy' ? l.highTime : l.lowTime);
     stack.appendChild(el('span', 'sub flat', agoText(when)));
     stack.title = col.id === 'live'
@@ -1963,6 +1979,7 @@ sync.onDocument(() => {
 /* ---- Live price toggle ---- */
 const liveToggle = $('#liveToggle');
 const liveNote = $('#liveNote');
+const staleSummary = $('#staleSummary');
 function renderLiveToggle(){
   const on = useLiveBasis();
   liveToggle.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -1972,6 +1989,10 @@ function renderLiveToggle(){
   if(liveData && liveData.fetchedAt) note += ' · live updated ' + agoText(liveData.fetchedAt);
   if(on && missing) note += ' · ' + missing + ' without live data use guide';
   liveNote.textContent = note;
+  const stale = on ? portfolio.filter(p => { const l = liveFor(p); return l && isLiveStale(l); }).length : 0;
+  staleSummary.hidden = !stale;
+  staleSummary.textContent = stale ? stale + ' stale' : '';
+  if(stale) staleSummary.title = stale + (stale === 1 ? ' item has' : ' items have') + ' no GE trade in over ' + LIVE_STALE_DAYS + ' days; live price kept';
 }
 liveToggle.addEventListener('click', () => {
   try{ localStorage.setItem(BASIS_KEY, useLiveBasis() ? 'guide' : 'live'); }catch(e){}
