@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rares Ledger</title>
+<meta name="theme-color" content="#0c0b0a">
+<link rel="icon" href="https://runescape.wiki/images/thumb/Coins_1000_detail.png/64px-Coins_1000_detail.png">
+<style>
+  :root{
+    --bg:#0c0b0a;
+    --card:#141210;
+    --card-2:#1b1815;
+    --text:#f4efe6;
+    --muted:#8f877c;
+    --gold:#e2b34a;
+    --gold-2:#f0c56a;
+    --ink:#1c1408;
+    --green:#3dce74;
+    --red:#f04444;
+    --line:rgba(255,236,210,.08);
+    --line-strong:rgba(255,236,210,.14);
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height:100vh;
+    padding:22px 28px 48px;
+    font-size:14.5px;
+  }
+  button,input{font-family:inherit;color:inherit;}
+  button{cursor:pointer;}
+  button:disabled{cursor:default;}
+  :focus-visible{outline:1px solid var(--gold-2);outline-offset:2px;}
+  .wrap{max-width:1240px;margin:0 auto;}
+  .sr-only{
+    position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+    overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
+  }
+
+  header{
+    display:grid;
+    grid-template-columns:auto minmax(160px,1fr) auto;
+    align-items:center;
+    gap:16px;
+    margin-bottom:18px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0;}
+  .mark{
+    width:46px;height:46px;flex:none;object-fit:contain;display:block;
+  }
+  h1{
+    font-family:"Palatino Linotype", Palatino, Georgia, serif;
+    font-size:2rem;
+    letter-spacing:.01em;
+    margin:0;
+    color:var(--gold-2);
+    font-weight:600;
+    line-height:1;
+  }
+  header p{margin:5px 0 0;font-size:.8rem;color:var(--muted);font-style:normal;}
+  .skyline{position:relative;height:86px;min-width:0;pointer-events:none;}
+  .skyline-glow{
+    position:absolute;
+    left:50%;
+    bottom:0;
+    transform:translateX(-50%);
+    width:86%;
+    height:130px;
+    background:radial-gradient(ellipse 58% 78% at 50% 72%,
+      rgba(255,168,54,.62) 0%,
+      rgba(176,72,14,.32) 34%,
+      rgba(80,24,6,0) 70%);
+  }
+  .skyline-svg{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    display:block;
+    -webkit-mask-image:linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    mask-image:linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  }
+  .header-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
+  .action-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+  .updated{font-size:.72rem;color:var(--muted);min-height:1em;text-align:right;}
+
+  .btn{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:rgba(18,15,13,.72);
+    border:1px solid var(--line-strong);
+    color:var(--text);
+    font-size:.82rem;
+    font-weight:600;
+    padding:7px 12px;
+    border-radius:999px;
+    line-height:1;
+  }
+  .btn:hover:not(:disabled){background:rgba(255,255,255,.06);border-color:rgba(255,236,210,.28);}
+  .btn:disabled{opacity:.5;}
+  .btn-ico{width:14px;height:14px;flex:none;display:block;}
+  .btn-gold,.btn-primary{
+    background:var(--gold);
+    border-color:var(--gold);
+    color:var(--ink);
+    font-weight:700;
+  }
+  .btn-gold:hover:not(:disabled),.btn-primary:hover:not(:disabled){
+    background:var(--gold-2);
+    border-color:var(--gold-2);
+  }
+  .btn.is-on{
+    background:rgba(226,179,74,.1);
+    color:var(--gold-2);
+    border-color:var(--gold);
+  }
+  .btn.is-on:hover:not(:disabled){background:rgba(226,179,74,.16);}
+
+  .menu-wrap{position:relative;}
+  .menu{
+    position:absolute;
+    top:calc(100% + 6px);
+    right:0;
+    min-width:190px;
+    background:var(--card-2);
+    border:1px solid var(--line-strong);
+    border-radius:12px;
+    z-index:40;
+    padding:6px;
+    box-shadow:0 16px 40px rgba(0,0,0,.5);
+  }
+  .menu-cols{min-width:240px;max-height:min(70vh,440px);overflow:auto;}
+  .menu button,.check-row{
+    display:flex;
+    width:100%;
+    text-align:left;
+    background:none;
+    border:none;
+    border-radius:8px;
+    color:var(--text);
+    font-size:.82rem;
+    padding:8px 10px;
+    gap:8px;
+    align-items:center;
+  }
+  .menu button:hover,.check-row:hover{background:rgba(255,255,255,.05);}
+  .menu-label{
+    padding:8px 10px 3px;
+    font-size:.68rem;
+    letter-spacing:.04em;
+    text-transform:lowercase;
+    color:var(--gold);
+    border-top:1px solid var(--line);
+    margin-top:4px;
+  }
+  .menu-note{
+    padding:8px 10px 6px;
+    font-size:.68rem;
+    color:var(--muted);
+    border-top:1px solid var(--line);
+    margin-top:4px;
+    line-height:1.35;
+  }
+  .check-row input{accent-color:var(--gold);margin:0;}
+  #rowMenu{position:fixed;z-index:45;min-width:168px;}
+
+  .summary{
+    display:grid;
+    grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));
+    gap:12px;
+    margin-bottom:16px;
+  }
+  .metric{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    min-width:0;
+    background:var(--card);
+    border:1px solid var(--line-strong);
+    border-radius:16px;
+    padding:14px 16px;
+    min-height:92px;
+  }
+  .metric-primary{
+    background:linear-gradient(180deg, #241c12 0%, #1a150f 100%);
+    border-color:rgba(226,179,74,.7);
+    box-shadow:inset 0 0 0 1px rgba(226,179,74,.12);
+  }
+  .metric-icon{
+    width:42px;
+    height:42px;
+    border-radius:50%;
+    display:grid;
+    place-items:center;
+    flex:none;
+    background:rgba(255,255,255,.05);
+    color:#b7aea3;
+  }
+  .metric-icon svg{width:22px;height:22px;display:block;}
+  .metric-primary .metric-icon{background:rgba(226,179,74,.14);color:var(--gold);}
+  .metric:has(.neg) .metric-icon{background:rgba(240,68,68,.14);color:var(--red);}
+  .metric:has(.pos) .metric-icon{background:rgba(61,206,116,.14);color:var(--green);}
+  .metric .trend-up,.metric .trend-flat{display:none;}
+  .metric:has(.pos) .trend-down,.metric:has(.pos) .trend-flat{display:none;}
+  .metric:has(.pos) .trend-up{display:block;}
+  .metric:has(.flat) .trend-down,.metric:has(.flat) .trend-up{display:none;}
+  .metric:has(.flat) .trend-flat{display:block;}
+  .metric-copy{min-width:0;}
+  .metric-label{font-size:.78rem;color:var(--muted);font-weight:500;}
+  .metric-value{
+    font-variant-numeric:tabular-nums;
+    font-size:1.45rem;
+    font-weight:650;
+    letter-spacing:-.02em;
+    line-height:1.15;
+    margin-top:2px;
+    color:var(--text);
+  }
+  .metric-primary .metric-value{
+    font-size:1.9rem;
+    color:var(--gold-2);
+    line-height:1.05;
+  }
+  .metric-exact{
+    margin-top:2px;
+    font-size:.75rem;
+    color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+  .pos{color:var(--green);}
+  .neg{color:var(--red);}
+  .flat{color:var(--muted);}
+
+  .board{
+    background:var(--card);
+    border:1px solid var(--line-strong);
+    border-radius:18px;
+    padding:14px 10px 8px;
+  }
+  .adder{margin:0;padding:0 8px 8px;}
+  .adder-toggle{
+    background:var(--gold);
+    border:none;
+    color:var(--ink);
+    font-size:.88rem;
+    font-weight:700;
+    padding:8px 14px;
+    border-radius:999px;
+    line-height:1;
+  }
+  .adder-toggle:hover{background:var(--gold-2);}
+  .add-form{margin-top:12px;}
+  .add-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;}
+  .field{display:flex;flex-direction:column;gap:3px;position:relative;}
+  .field.grow{flex:1 1 220px;min-width:180px;}
+  .field label{font-size:.72rem;color:var(--muted);}
+  .field input{
+    background:#0e0c0a;
+    border:1px solid var(--line-strong);
+    color:var(--text);
+    height:36px;
+    padding:0 10px;
+    border-radius:8px;
+    font-size:.88rem;
+    width:100%;
+  }
+  .field input::placeholder{color:#6e675e;}
+  .field input:focus{outline:none;border-color:var(--gold);}
+  #itemQty{width:76px;}
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  input[type=number]{-moz-appearance:textfield;appearance:textfield;}
+  .add-btn{height:36px;padding:0 14px;}
+  .picked{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    height:36px;
+    padding:0 2px;
+    font-variant-numeric:tabular-nums;
+    font-size:.85rem;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+  .status-msg{margin-top:6px;font-size:.78rem;min-height:0;}
+  .status-msg:empty{display:none;}
+  .status-msg.err{color:var(--red);}
+  .status-msg.pending{color:var(--muted);}
+
+  .suggestions{
+    position:absolute;
+    top:100%;
+    left:0;
+    margin-top:4px;
+    width:min(420px,80vw);
+    max-height:280px;
+    overflow-y:auto;
+    background:var(--card-2);
+    border:1px solid var(--line-strong);
+    border-radius:10px;
+    z-index:30;
+    box-shadow:0 12px 28px rgba(0,0,0,.45);
+  }
+  .suggestion-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 8px;
+    cursor:pointer;
+    border-bottom:1px solid var(--line);
+  }
+  .suggestion-row:last-child{border-bottom:none;}
+  .suggestion-row:hover,.suggestion-row.active{background:rgba(255,255,255,.05);}
+  .suggestion-name{flex:1;font-size:.84rem;min-width:0;}
+  .suggestion-price{font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .icon,.suggestion-row img,.picked img{width:28px;height:28px;image-rendering:pixelated;flex:none;display:block;}
+  .suggestion-row img,.suggestion-row .icon-fallback,.picked img,.picked .icon-fallback{width:22px;height:22px;}
+  .icon-fallback{
+    width:28px;height:28px;flex:none;
+    background:#221c16;
+    border:1px solid var(--line-strong);
+    border-radius:4px;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--gold);font-size:.75rem;
+  }
+
+  .table-scroll{overflow-x:auto;}
+  .ledger{width:100%;border-collapse:collapse;font-size:.9rem;}
+  .ledger th,.ledger td{padding:10px 12px;vertical-align:middle;}
+  .ledger thead th{
+    font-size:.78rem;
+    font-weight:500;
+    color:var(--muted);
+    border-bottom:1px solid var(--line);
+    padding-top:6px;
+    padding-bottom:10px;
+  }
+  .ledger td{border-bottom:1px solid rgba(255,236,210,.045);}
+  .ledger tbody tr:last-child td{border-bottom:none;}
+  .ledger th.num,.ledger td.num{text-align:right;white-space:nowrap;width:1%;font-variant-numeric:tabular-nums;}
+  .ledger th.text,.ledger td.text{text-align:left;}
+  .ledger td.item{width:99%;}
+  .ledger td.muted{color:#d9d2c6;}
+  .ledger td.emph{font-weight:650;color:#fff;}
+  .ledger tbody tr.item-row:hover{background:rgba(255,255,255,.028);}
+  .ledger tbody tr.item-row.is-open{background:rgba(255,255,255,.03);}
+  .th-sort{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    width:100%;
+    background:none;
+    border:none;
+    color:inherit;
+    font:inherit;
+    font-size:inherit;
+    padding:0;
+    user-select:none;
+  }
+  th.num .th-sort{justify-content:flex-end;}
+  th.text .th-sort{justify-content:flex-start;}
+  .th-sort:hover,.th-sort.active{color:var(--gold-2);}
+  .sort-ind{width:10px;height:14px;flex:none;opacity:.55;display:block;}
+  .th-sort.active .sort-ind{opacity:1;}
+  .item-main{display:flex;align-items:center;gap:10px;min-width:0;}
+  .item-text{min-width:0;}
+  .item-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;}
+  .item-date{color:var(--muted);font-size:.72rem;margin-top:2px;white-space:nowrap;}
+  .stack{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;font-weight:650;}
+  .stack .sub{font-size:.72rem;font-weight:500;}
+  .expand-btn{
+    display:none;
+    background:none;
+    border:none;
+    color:var(--gold);
+    padding:0 2px;
+    font-size:.8rem;
+    line-height:1;
+  }
+  .row-menu-btn{
+    background:none;
+    border:none;
+    color:#6f6860;
+    font-size:1.15rem;
+    line-height:1;
+    padding:4px 6px;
+    border-radius:8px;
+    letter-spacing:0;
+  }
+  .row-menu-btn:hover{color:var(--text);background:rgba(255,255,255,.06);}
+  .spark{display:block;}
+  .spark-wrap{display:inline-block;vertical-align:middle;}
+  .detail-row td{background:rgba(0,0,0,.22);}
+  .detail-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:6px 16px;
+    padding:2px 4px 4px 28px;
+  }
+  .detail-grid div{display:flex;justify-content:space-between;gap:10px;align-items:center;}
+  .detail-grid dt{color:var(--muted);font-size:.72rem;margin:0;}
+  .detail-grid dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;}
+
+  .empty{
+    text-align:center;
+    padding:28px 16px 22px;
+    color:var(--muted);
+  }
+  footer{text-align:center;font-size:.72rem;color:#6a635b;margin-top:18px;}
+
+  .modal{
+    position:fixed;
+    inset:0;
+    z-index:50;
+    background:rgba(0,0,0,.55);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+  }
+  .modal-card{
+    width:min(420px,100%);
+    max-height:min(90vh,640px);
+    overflow:auto;
+    background:var(--card-2);
+    border:1px solid var(--line-strong);
+    border-radius:16px;
+    padding:16px 18px 18px;
+    box-shadow:0 24px 60px rgba(0,0,0,.5);
+  }
+  .modal-card.wide{width:min(560px,100%);}
+  .modal-card h2{margin:0;font-size:1.15rem;font-weight:650;color:var(--gold-2);}
+  .modal-item{margin:4px 0 12px;font-size:.92rem;}
+  .modal-card label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:var(--muted);margin-bottom:10px;}
+  .modal-card input{
+    background:#0e0c0a;
+    border:1px solid var(--line-strong);
+    color:var(--text);
+    height:36px;
+    padding:0 10px;
+    border-radius:8px;
+    font-size:.9rem;
+    font-variant-numeric:tabular-nums;
+  }
+  .modal-card input:focus{outline:none;border-color:var(--gold);}
+  .modal-note{margin:0 0 10px;font-size:.75rem;color:var(--muted);line-height:1.35;}
+  .lot-list{display:flex;flex-direction:column;gap:10px;margin:0 0 8px;}
+  .lot{
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:10px 12px 12px;
+    background:rgba(0,0,0,.22);
+  }
+  .lot-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:.75rem;color:var(--muted);}
+  .lot-remove{background:none;border:none;color:#e7b2ae;font-size:.75rem;font-weight:600;padding:0;}
+  .lot-remove:hover{color:var(--red);}
+  .lot-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;}
+  .lot-grid .full{grid-column:1 / -1;}
+  .lot-grid label{margin-bottom:0;}
+  input[type=date]{color-scheme:dark;}
+  #editDialog .modal-card{width:min(480px,100%);}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px;}
+  .modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+  .chart{width:100%;height:auto;display:block;cursor:crosshair;touch-action:none;}
+  .chart-guide{stroke:rgba(244,239,230,.7);stroke-width:1;pointer-events:none;}
+  .chart-dot{fill:#f4efe6;stroke:#1c1408;stroke-width:1.75;pointer-events:none;}
+  .chart-readout{
+    margin-top:6px;
+    font-size:.78rem;
+    font-variant-numeric:tabular-nums;
+    color:var(--text);
+  }
+  .history-stats{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px 16px;
+    margin-top:10px;
+  }
+  .history-stats dt{font-size:.68rem;color:var(--muted);margin:0;}
+  .history-stats dd{margin:1px 0 0;font-variant-numeric:tabular-nums;}
+  .history-stats .sub{font-size:.72rem;color:var(--muted);}
+  .history-ranges{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}
+  .history-range{padding:5px 10px;font-size:.75rem;}
+
+  @media (min-width:761px){
+    .detail-row{display:none;}
+  }
+  @media (max-width:980px){
+    header{grid-template-columns:1fr;gap:12px;}
+    .skyline{display:none;}
+    .summary{grid-template-columns:1fr 1fr;}
+    .header-actions,.action-row{align-items:flex-start;justify-content:flex-start;}
+    .updated{text-align:left;}
+  }
+  @media (max-width:760px){
+    body{padding:14px 12px 32px;}
+    .summary{grid-template-columns:1fr;}
+    .metric-primary .metric-value{font-size:1.6rem;}
+    .ledger .col-extra{display:none;}
+    .expand-btn{display:inline-flex;}
+    .board{padding:12px 6px 6px;}
+  }
+  @media (max-width:640px){
+    .field.grow{flex:1 1 100%;}
+    #itemQty{width:88px;}
+    .detail-grid{grid-template-columns:1fr;padding-left:8px;}
+  }
+  /* Keeps the table's visually-hidden caption inside the scroll box (it widened the page on phones). */
+  .table-scroll{position:relative;}
+
+  /* ---- Dropbox sync ---- */
+  .sync-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;}
+  .sync-pill{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:.72rem;font-weight:600;line-height:1;
+    padding:6px 10px;border-radius:999px;
+    border:1px solid var(--line-strong);color:var(--muted);background:rgba(18,15,13,.72);
+  }
+  button.sync-pill:hover{border-color:rgba(255,236,210,.28);color:var(--text);}
+  .sync-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;}
+  .sync-pill[data-tone="ok"]{color:var(--green);}
+  .sync-pill[data-tone="busy"]{color:var(--gold-2);}
+  .sync-pill[data-tone="busy"] .sync-dot{animation:pulse 1s ease-in-out infinite;}
+  .sync-pill[data-tone="warn"]{color:var(--gold);}
+  .sync-pill[data-tone="err"]{color:var(--red);border-color:rgba(240,68,68,.4);}
+  .btn-dropbox{border-color:rgba(226,179,74,.55);color:var(--gold-2);}
+  .btn-dropbox:hover:not(:disabled){background:rgba(226,179,74,.1);border-color:var(--gold);}
+  .account-btn{max-width:220px;}
+  .account-btn .acct-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .menu-account{padding:8px 10px 8px;font-size:.75rem;color:var(--muted);line-height:1.35;border-bottom:1px solid var(--line);margin-bottom:4px;}
+  .menu-account strong{display:block;color:var(--text);font-size:.82rem;}
+  .readonly-note{
+    display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;
+    margin:0 0 14px;padding:10px 14px;border-radius:var(--radius);
+    background:rgba(226,179,74,.06);border:1px solid rgba(226,179,74,.22);
+    font-size:.82rem;color:var(--text);
+  }
+  .readonly-note p{margin:0;line-height:1.4;}
+  .readonly-note strong{color:var(--gold-2);}
+  tr.item-row.is-pending td{opacity:.62;}
+  tr.item-row.is-pending .item-name::after{
+    content:"";display:inline-block;width:9px;height:9px;margin-left:7px;vertical-align:middle;
+    border:1.5px solid var(--gold);border-right-color:transparent;border-radius:50%;
+    animation:spin .8s linear infinite;
+  }
+  tr.item-row{transition:opacity .18s ease;}
+  .toasts{
+    position:fixed;left:50%;bottom:18px;transform:translateX(-50%);
+    display:flex;flex-direction:column;gap:8px;z-index:80;width:min(460px,calc(100vw - 24px));
+  }
+  .toast{
+    display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;
+    background:var(--card-2);border:1px solid var(--line-strong);border-radius:12px;
+    box-shadow:0 16px 40px rgba(0,0,0,.55);font-size:.82rem;line-height:1.35;
+    animation:toast-in .2s ease-out;
+  }
+  .toast[data-tone="error"]{border-color:rgba(240,68,68,.45);}
+  .toast[data-tone="success"]{border-color:rgba(61,206,116,.4);}
+  .toast p{margin:0;flex:1;}
+  .toast .btn{padding:6px 10px;}
+  .toast-close{background:none;border:none;color:var(--muted);font-size:1rem;padding:2px 4px;line-height:1;}
+  .toast-close:hover{color:var(--text);}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes pulse{50%{opacity:.35;}}
+  @keyframes toast-in{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+  @media (prefers-reduced-motion:reduce){
+    .toast,.sync-pill .sync-dot,tr.item-row.is-pending .item-name::after{animation:none !important;}
+  }
+  @media (max-width:980px){
+    .sync-row{justify-content:flex-start;}
+  }
+  @media (max-width:640px){
+    .toasts{bottom:12px;}
+    .readonly-note .btn{width:100%;justify-content:center;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img class="mark" src="https://runescape.wiki/images/thumb/Coins_1000_detail.png/1024px-Coins_1000_detail.png?7a3fb" alt="" width="46" height="46">
+      <div>
+        <h1>Rares Ledger</h1>
+        <p>Tracking the value of your RS3 rares over time</p>
+      </div>
+    </div>
+    <div class="skyline" aria-hidden="true">
+      <div class="skyline-glow"></div>
+      <svg class="skyline-svg" viewBox="0 0 720 130" preserveAspectRatio="xMidYMax meet">
+        <path fill="#100c09" d="M0 128V108h22v-8h8v8h16v-16l8-8 8 8v16h16v-12h8v12h18V80h8V68h8V56l8-12 8 12v12h8v12h8v28h18v-14l8-8 8 8v14h20v-20h8V74h8V52l10-14 10 14v22h8v16h16v12h14v-22h8V62l10-14 10 14v16h8v18h18v-8h8v-22l12-16 12 16v22h8v8h18V78h8V62l10-14 10 14v16h12v14h18v12h16v-18h8v-14l8-8 8 8v14h12v18h22v-10h12v-12h8v12h16v12h20v-16l8-8 8 8v16h18v12h22v-8h14v8h36v16H0Z"/>
+        <path fill="#ffb15a" d="M353 16c1.6 3.4 5 5.4 5 8.6a5 5 0 0 1-10 0c0-3.2 3.4-5.2 5-8.6Z"/>
+        <circle cx="353" cy="23" r="1.7" fill="#ffe7b8"/>
+      </svg>
+    </div>
+    <div class="header-actions">
+      <div class="action-row">
+        <button class="btn btn-gold" id="refreshBtn" type="button">
+          <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M13.4 8a5.4 5.4 0 1 1-1.5-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M13.6 2.2v3.1h-3.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="btn-label">Refresh prices</span>
+        </button>
+        <div class="menu-wrap" id="exportWrap">
+          <button class="btn" id="exportBtn" type="button" aria-haspopup="menu" aria-expanded="false">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 10.2V2.6M5.3 5.1 8 2.4l2.7 2.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M3 9.4V12a1.4 1.4 0 0 0 1.4 1.4h7.2A1.4 1.4 0 0 0 13 12V9.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Export
+          </button>
+          <div class="menu" id="exportMenu" role="menu" hidden>
+            <button type="button" role="menuitem" data-export="json">Export JSON</button>
+            <button type="button" role="menuitem" data-export="csv">Export CSV</button>
+            <button type="button" role="menuitem" data-export="import">Import JSON…</button>
+          </div>
+        </div>
+        <button class="btn" id="advancedBtn" type="button" aria-pressed="false" title="24h, 7d, 30-day trend, cost basis, and allocation">
+          <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 4.2h12M2 8h12M2 11.8h12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="5.5" cy="4.2" r="1.45" fill="currentColor"/>
+            <circle cx="10.6" cy="8" r="1.45" fill="currentColor"/>
+            <circle cx="7" cy="11.8" r="1.45" fill="currentColor"/>
+          </svg>
+          Advanced
+        </button>
+        <div class="menu-wrap" id="columnsWrap">
+          <button class="btn" id="columnsBtn" type="button" aria-haspopup="true" aria-expanded="false">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2" y="2.4" width="12" height="11.2" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M6.2 2.4v11.2M9.8 2.4v11.2M2 6.4h12" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            </svg>
+            Columns
+          </button>
+          <div class="menu menu-cols" id="columnsMenu" hidden></div>
+        </div>
+      </div>
+      <div class="sync-row">
+        <button class="sync-pill" id="syncStatus" type="button" data-tone="warn" title="Dropbox sync status"><span class="sync-dot"></span><span id="syncStatusText">Read-only</span></button>
+        <button class="btn btn-dropbox" id="signInBtn" type="button"><svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.4 1.8 0.6 4.2l2.6 2.1L7 3.9 4.4 1.8Zm-3.8 6.6 3.8 2.5L7 8.7 3.2 6.3.6 8.4Zm6.4.3 2.6 2.2 3.8-2.5-2.6-2.1L7 8.7Zm6.4-4.5-3.8-2.4L7 3.9l3.8 2.4 2.6-2.1ZM7 9.2l-2.6 2.1-1.1-.7v.8L7 13.6l3.7-2.2v-.8l-1.1.7L7 9.2Z"/></svg><span>Sign in with Dropbox</span></button>
+        <div class="menu-wrap" id="accountWrap" hidden>
+          <button class="btn account-btn" id="accountBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Dropbox account"><svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.4 1.8 0.6 4.2l2.6 2.1L7 3.9 4.4 1.8Zm-3.8 6.6 3.8 2.5L7 8.7 3.2 6.3.6 8.4Zm6.4.3 2.6 2.2 3.8-2.5-2.6-2.1L7 8.7Zm6.4-4.5-3.8-2.4L7 3.9l3.8 2.4 2.6-2.1ZM7 9.2l-2.6 2.1-1.1-.7v.8L7 13.6l3.7-2.2v-.8l-1.1.7L7 9.2Z"/></svg><span class="acct-name" id="accountName">Dropbox</span></button>
+          <div class="menu" id="accountMenu" role="menu" hidden>
+            <div class="menu-account" id="accountInfo"></div>
+            <button type="button" role="menuitem" id="syncNowBtn">Sync now</button>
+            <button type="button" role="menuitem" id="signOutBtn">Sign out of Dropbox</button>
+          </div>
+        </div>
+      </div>
+      <div class="updated" id="lastUpdated">Not loaded yet</div>
+    </div>
+  </header>
+
+  <section class="summary" aria-label="Portfolio summary">
+    <div class="metric metric-primary">
+      <div class="metric-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <ellipse cx="12" cy="16.2" rx="6.2" ry="2.5" fill="currentColor" opacity=".35"/>
+          <path fill="currentColor" opacity=".55" d="M5.8 16.2c0 1.4 2.8 2.5 6.2 2.5s6.2-1.1 6.2-2.5v-2.4c0 1.4-2.8 2.5-6.2 2.5s-6.2-1.1-6.2-2.5v2.4z"/>
+          <ellipse cx="12" cy="11.2" rx="6.2" ry="2.5" fill="currentColor"/>
+          <path fill="none" stroke="currentColor" stroke-width="1.4" d="M5.8 11.2v2.6c0 1.4 2.8 2.5 6.2 2.5s6.2-1.1 6.2-2.5v-2.6"/>
+          <ellipse cx="12" cy="11.2" rx="2.4" ry=".9" fill="none" stroke="#2a1c0c" stroke-width="1"/>
+        </svg>
+      </div>
+      <div class="metric-copy">
+        <div class="metric-label">Total portfolio value</div>
+        <div class="metric-value" id="totalValue">0 gp</div>
+        <div class="metric-exact" id="totalExact" hidden></div>
+      </div>
+    </div>
+    <div class="metric">
+      <div class="metric-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 3 3.5 8 12 13l8.5-5L12 3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M3.5 12 12 17l8.5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M3.5 16 12 21l8.5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="metric-copy">
+        <div class="metric-label">Cost basis</div>
+        <div class="metric-value" id="totalCost">0 gp</div>
+      </div>
+    </div>
+    <div class="metric">
+      <div class="metric-icon" aria-hidden="true">
+        <svg class="trend-down" viewBox="0 0 24 24">
+          <path d="M3.5 7.5 9.5 13.5 13.5 9.5 20.5 16.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14.5 16.5h6v-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <svg class="trend-up" viewBox="0 0 24 24">
+          <path d="M3.5 16.5 9.5 10.5 13.5 14.5 20.5 7.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14.5 7.5h6v6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <svg class="trend-flat" viewBox="0 0 24 24">
+          <path d="M3.5 12h17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M16.5 8.5 20.5 12l-4 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="metric-copy">
+        <div class="metric-label">Gain / loss</div>
+        <div class="metric-value flat" id="totalGain">0 gp</div>
+      </div>
+    </div>
+    <div class="metric">
+      <div class="metric-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 19V11M12 19V5M19 19v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="metric-copy">
+        <div class="metric-label" title="Total gain or loss divided by total cost basis">Overall return</div>
+        <div class="metric-value flat" id="totalReturn">0.0%</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="readonly-note" id="readonlyNote" hidden>
+    <p id="readonlyText"><strong>Read-only.</strong> You’re viewing this device’s saved copy. Sign in with Dropbox to add or edit — your ledger is stored in your own Dropbox and stays in sync across devices.</p>
+    <button class="btn btn-dropbox" id="readonlySignIn" type="button"><svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.4 1.8 0.6 4.2l2.6 2.1L7 3.9 4.4 1.8Zm-3.8 6.6 3.8 2.5L7 8.7 3.2 6.3.6 8.4Zm6.4.3 2.6 2.2 3.8-2.5-2.6-2.1L7 8.7Zm6.4-4.5-3.8-2.4L7 3.9l3.8 2.4 2.6-2.1ZM7 9.2l-2.6 2.1-1.1-.7v.8L7 13.6l3.7-2.2v-.8l-1.1.7L7 9.2Z"/></svg><span>Sign in with Dropbox</span></button>
+  </div>
+
+  <section class="board">
+    <div class="adder">
+      <button class="adder-toggle" id="adderToggle" type="button" aria-expanded="true" aria-controls="addForm">– Add a rare</button>
+      <form class="add-form" id="addForm">
+        <div class="add-row">
+          <div class="field grow">
+            <label for="itemName">Item name</label>
+            <input type="text" id="itemName" placeholder="Start typing, e.g. black partyhat" autocomplete="off" spellcheck="false">
+            <div class="suggestions" id="suggestions" hidden></div>
+          </div>
+          <div class="picked" id="picked" hidden></div>
+          <div class="field">
+            <label for="itemQty">Quantity</label>
+            <input type="number" id="itemQty" min="1" step="1" value="1">
+          </div>
+          <button class="btn btn-primary add-btn" id="addBtn" type="submit" disabled>Add item</button>
+        </div>
+        <div class="status-msg" id="statusMsg" role="status"></div>
+      </form>
+    </div>
+
+    <div class="table-scroll" id="tableWrap" hidden>
+      <table class="ledger">
+        <caption class="sr-only">Tracked rares</caption>
+        <thead id="itemsHead"></thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="emptyState">No rares tracked yet. Add one above — the value is tracked from today's price.</div>
+  </section>
+  <footer>Prices from the RuneScape Grand Exchange, via the RuneScape Wiki search and the Weird Gloop exchange API. Your ledger syncs through your own Dropbox.</footer>
+</div>
+
+<div class="menu" id="rowMenu" role="menu" hidden></div>
+
+<div class="modal" id="editDialog" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <h2 id="editTitle">Edit item</h2>
+    <p class="modal-item" id="editItemName"></p>
+    <p class="modal-note" id="editMarket"></p>
+    <div class="lot-list" id="editLots"></div>
+    <p class="modal-note" id="editAverage"></p>
+    <p class="status-msg err" id="editError"></p>
+    <div class="modal-actions">
+      <button class="btn" id="editCancel" type="button">Cancel</button>
+      <button class="btn btn-primary" id="editSave" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="historyDialog" hidden>
+  <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="modal-head">
+      <h2 id="historyTitle">Price history</h2>
+      <button class="btn" id="historyClose" type="button">Close</button>
+    </div>
+    <p class="modal-note">Grand Exchange prices from recorded history only.</p>
+    <div id="historyBody"></div>
+  </div>
+</div>
+
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script type="module" src="/src/ledger.js"></script>
+</body>
+</html>
