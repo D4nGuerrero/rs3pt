@@ -597,6 +597,28 @@
   #metricMenu button[aria-checked="true"]::after{content:"✓";margin-left:auto;}
   .detail-actions{display:flex;gap:8px;flex-wrap:wrap;padding:10px 4px 4px 8px;border-top:1px solid var(--line);margin-top:8px;}
   .detail-actions .btn{padding:7px 12px;}
+  .basis-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px;}
+  .live-toggle{display:inline-flex;align-items:center;gap:9px;background:rgba(18,15,13,.72);border:1px solid var(--line-strong);border-radius:999px;padding:5px 12px 5px 6px;color:var(--text);font-size:.8rem;font-weight:600;}
+  .live-toggle:hover{border-color:rgba(255,236,210,.28);}
+  .switch{width:30px;height:18px;border-radius:999px;background:rgba(255,255,255,.12);position:relative;flex:none;transition:background .18s ease;}
+  .knob{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#cfc7bb;transition:transform .18s ease, background .18s ease;}
+  .live-toggle[aria-checked="true"]{border-color:rgba(61,206,116,.5);}
+  .live-toggle[aria-checked="true"] .switch{background:rgba(61,206,116,.35);}
+  .live-toggle[aria-checked="true"] .knob{transform:translateX(12px);background:var(--green);}
+  .live-label{display:inline-flex;align-items:center;gap:6px;}
+  .live-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);}
+  .live-toggle[aria-checked="true"] .live-dot{background:var(--green);animation:pulse 1.6s ease-in-out infinite;}
+  .live-note{font-size:.72rem;color:var(--muted);}
+  .live-stack{align-items:flex-end;}
+  body.basis-live .metric:not(.metric-cost) .metric-label::after{content:" · live";color:var(--green);}
+  @media (min-width:641px){ .ledger th,.ledger td{padding-left:8px;padding-right:8px;} }
+  @media (max-width:640px){
+    .basis-bar{gap:6px 10px;margin-bottom:8px;}
+    .live-note{font-size:.66rem;flex:1 1 100%;}
+    body.basis-live .metric-label::after{content:"";}
+    body.basis-live .summary .metric{border-color:rgba(61,206,116,.35);}
+  }
+  @media (prefers-reduced-motion:reduce){ .knob,.switch{transition:none;} .live-dot{animation:none !important;} }
   .lbl-short{display:none;}
   @media (max-width:640px){ .lbl-long{display:none;} .lbl-short{display:inline;} }
   .detail-confirm{flex:1 1 100%;font-size:.78rem;color:var(--muted);}
@@ -696,6 +718,14 @@
     </div>
   </header>
 
+  <div class="basis-bar">
+    <button class="live-toggle" id="liveToggle" type="button" role="switch" aria-checked="false">
+      <span class="switch" aria-hidden="true"><span class="knob"></span></span>
+      <span class="live-label"><span class="live-dot" aria-hidden="true"></span>Live price</span>
+    </button>
+    <span class="live-note" id="liveNote"></span>
+  </div>
+
   <section class="summary" aria-label="Portfolio summary">
     <div class="metric metric-primary">
       <div class="metric-icon" aria-hidden="true">
@@ -713,7 +743,7 @@
         <div class="metric-exact" id="totalExact" hidden></div>
       </div>
     </div>
-    <div class="metric">
+    <div class="metric metric-cost">
       <div class="metric-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24">
           <path d="M12 3 3.5 8 12 13l8.5-5L12 3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>

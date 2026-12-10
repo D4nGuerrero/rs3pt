@@ -20,7 +20,10 @@ const ADVANCED_COLUMN_IDS = ['change24h', 'change7d', 'trend30', 'cost', 'alloca
 const COLUMN_DEFS = [
   { id: 'dateAdded', label: 'Date Added', menu: 'Date Added', numeric: false, sortKey: 'dateAdded', optional: true },
   { id: 'entry', label: 'Entry Price', numeric: true, sortKey: 'entry' },
-  { id: 'current', label: 'Current Price', numeric: true, sortKey: 'current' },
+  { id: 'current', label: 'Current Price', menu: 'Guide Price (GE)', numeric: true, sortKey: 'current' },
+  { id: 'live', label: 'Live Price', menu: 'Live Price (GE trades)', numeric: true, sortKey: 'live', optional: true, defaultOn: true },
+  { id: 'liveBuy', label: 'Instant Buy', menu: 'Live Instant Buy', numeric: true, sortKey: 'liveBuy', optional: true },
+  { id: 'liveSell', label: 'Instant Sell', menu: 'Live Instant Sell', numeric: true, sortKey: 'liveSell', optional: true },
   { id: 'qty', label: 'Qty', numeric: true, sortKey: 'qty' },
   { id: 'change24h', label: '24h', menu: '24h Price Change', numeric: true, sortKey: 'change24h', optional: true, defaultOn: true },
   { id: 'change7d', label: '7d', menu: '7d Price Change', numeric: true, sortKey: 'change7d', optional: true, defaultOn: true },
@@ -213,7 +216,63 @@ function dateFromInput(value, previousIso){
   if(dt.getFullYear() !== y || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
   return dt.toISOString();
 }
-function positionValue(p){ return num(p.priceNow) * itemQty(p); }
+/* ---- Live GE prices (RuneScape Wiki real-time API, CORS-enabled) ---- */
+const LIVE_URL = 'https://prices.runescape.wiki/api/v2/rs/latest';
+const LIVE_TTL = 60000;
+const LIVE_CACHE_KEY = 'rs3pt-live-cache';
+const BASIS_KEY = 'rs3pt-price-basis';
+let liveData = null;   // { fetchedAt, data: { [id]: {high, highTime, low, lowTime} } }
+let liveFetch = null;
+try{ const c = JSON.parse(localStorage.getItem(LIVE_CACHE_KEY)); if(c && c.data) liveData = c; }catch(e){}
+function useLiveBasis(){ try{ return localStorage.getItem(BASIS_KEY) === 'live'; }catch(e){ return false; } }
+function liveFor(p){
+  if(!liveData || p.id == null || p.id === '') return null;
+  const d = liveData.data[String(p.id)];
+  if(!d) return null;
+  const high = num(d.high), low = num(d.low);
+  const mid = high && low ? Math.round((high + low) / 2) : (high || low);
+  return mid ? { high, low, mid, highTime: num(d.highTime) * 1000, lowTime: num(d.lowTime) * 1000 } : null;
+}
+function livePrice(p){ const l = liveFor(p); return l ? l.mid : null; }
+/** Price used for value / gain / allocation / summary: live midpoint when the toggle is on and a live price exists. */
+function valuePrice(p){
+  if(useLiveBasis()){ const l = livePrice(p); if(l) return l; }
+  return num(p.priceNow);
+}
+function agoText(ms){
+  if(!ms) return '';
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if(s < 90) return 'just now';
+  if(s < 5400) return Math.round(s / 60) + 'm ago';
+  if(s < 129600) return Math.round(s / 3600) + 'h ago';
+  return Math.round(s / 86400) + 'd ago';
+}
+/** One request for every item, cached for a minute (memory + this device). */
+async function fetchLive(force){
+  if(!force && liveData && Date.now() - liveData.fetchedAt < LIVE_TTL) return liveData;
+  if(liveFetch) return liveFetch;
+  liveFetch = (async () => {
+    try{
+      const res = await fetch(LIVE_URL);
+      if(!res.ok) throw new Error('live ' + res.status);
+      const body = await res.json();
+      const all = body && body.data ? body.data : {};
+      // Keep only what the ledger needs so the device cache stays small.
+      const data = {};
+      portfolio.forEach(p => { if(p.id != null && all[String(p.id)]) data[String(p.id)] = all[String(p.id)]; });
+      liveData = { fetchedAt: Date.now(), data, all };
+      try{ localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify({ fetchedAt: liveData.fetchedAt, data })); }catch(e){}
+    }catch(e){
+      // Keep the last known live prices; guide prices still work.
+    }finally{
+      liveFetch = null;
+    }
+    scheduleRender();
+    return liveData;
+  })();
+  return liveFetch;
+}
+function positionValue(p){ return valuePrice(p) * itemQty(p); }
 function positionCost(p){ return itemCost(p); }
 function positionGain(p){ return positionValue(p) - positionCost(p); }
 
@@ -570,6 +629,7 @@ adderToggle.addEventListener('click', () => setAdderOpen(!adderOpen));
 
 async function refreshAll(){
   if(refreshing) return;
+  fetchLive(true);
   refreshing = true;
   refreshBtn.disabled = true;
   setRefreshLabel('Refreshing…');
@@ -1283,6 +1343,9 @@ function sortValue(p, key, totalValue){
     }
     case 'entry': return entryPrice(p);
     case 'current': return num(p.priceNow);
+    case 'live': return livePrice(p);
+    case 'liveBuy': { const l = liveFor(p); return l && l.high ? l.high : null; }
+    case 'liveSell': { const l = liveFor(p); return l && l.low ? l.low : null; }
     case 'value': return positionValue(p);
     case 'gain': return positionGain(p);
     case 'cost': return positionCost(p);
@@ -1442,6 +1505,19 @@ function dataContent(col, p, totalValue){
     return node;
   }
   if(col.id === 'current') return moneyNode(num(p.priceNow), false);
+  if(col.id === 'live' || col.id === 'liveBuy' || col.id === 'liveSell'){
+    const l = liveFor(p);
+    const amount = !l ? 0 : (col.id === 'live' ? l.mid : (col.id === 'liveBuy' ? l.high : l.low));
+    if(!l || !amount) return el('span', 'flat', '—');
+    const stack = el('span', 'stack live-stack');
+    stack.appendChild(el('span', null, abbreviate(amount)));
+    const when = col.id === 'live' ? Math.max(l.highTime, l.lowTime) : (col.id === 'liveBuy' ? l.highTime : l.lowTime);
+    stack.appendChild(el('span', 'sub flat', agoText(when)));
+    stack.title = col.id === 'live'
+      ? 'Live midpoint ' + exactGp(l.mid) + '\nInstant buy ' + exactGp(l.high) + ' (' + agoText(l.highTime) + ')\nInstant sell ' + exactGp(l.low) + ' (' + agoText(l.lowTime) + ')'
+      : exactGp(amount) + ' · ' + agoText(when);
+    return stack;
+  }
   if(col.id === 'change24h' || col.id === 'change7d') return changeNode(p.name, col.id);
   if(col.id === 'trend30') return sparklineNode(p.name);
   if(col.id === 'cost') return moneyNode(positionCost(p), false);
@@ -1571,7 +1647,7 @@ function mobileMetric(){
   try{ id = localStorage.getItem(METRIC_KEY) || 'gain'; }catch(e){}
   return metricOptions().find(col => col.id === id) || COLUMN_DEFS.find(col => col.id === 'gain');
 }
-function metricLabel(col){ return col.id === 'total' ? 'Value' : (col.id === 'current' ? 'Price' : (col.menu || col.label)); }
+function metricLabel(col){ return col.id === 'total' ? 'Value' : (col.id === 'current' ? 'Guide Price' : (col.id === 'live' ? 'Live Price' : (col.menu || col.label))); }
 function setMobileMetric(id){
   try{ localStorage.setItem(METRIC_KEY, id); }catch(e){}
   closeMetricMenu();
@@ -1723,6 +1799,7 @@ function renderTable(){
   emptyState.hidden = hasItems;
 }
 function render(){
+  renderLiveToggle();
   updateSummary();
   updateUpdatedLabel();
   if(!rowMenu.hidden){
@@ -1878,8 +1955,31 @@ sync.onDocument(() => {
   if(namesNow !== knownNames){
     knownNames = namesNow;
     refreshHistories();
+    if(liveData && liveData.all) portfolio.forEach(p => { if(p.id != null && liveData.all[String(p.id)]) liveData.data[String(p.id)] = liveData.all[String(p.id)]; });
+    else fetchLive(true);
   }
 });
+
+/* ---- Live price toggle ---- */
+const liveToggle = $('#liveToggle');
+const liveNote = $('#liveNote');
+function renderLiveToggle(){
+  const on = useLiveBasis();
+  liveToggle.setAttribute('aria-checked', on ? 'true' : 'false');
+  document.body.classList.toggle('basis-live', on);
+  const missing = portfolio.filter(p => !livePrice(p)).length;
+  let note = on ? 'Value and gain use live GE trades' : 'Value and gain use the GE guide price';
+  if(liveData && liveData.fetchedAt) note += ' · live updated ' + agoText(liveData.fetchedAt);
+  if(on && missing) note += ' · ' + missing + ' without live data use guide';
+  liveNote.textContent = note;
+}
+liveToggle.addEventListener('click', () => {
+  try{ localStorage.setItem(BASIS_KEY, useLiveBasis() ? 'guide' : 'live'); }catch(e){}
+  if(useLiveBasis()) fetchLive(false);
+  render();
+});
+setInterval(() => { if(document.visibilityState === 'visible' && portfolio.length) fetchLive(false); }, LIVE_TTL);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && portfolio.length) fetchLive(false); });
 
 function init(){
   loadPortfolio();
@@ -1896,6 +1996,7 @@ function init(){
   render();
   renderSync(sync.getState());
   if(portfolio.length > 0) refreshAll();
+  else fetchLive(false);
   sync.start().then(() => {
     // Prices for items that arrived from Dropbox.
     if(portfolio.some(p => !num(p.priceNow))) refreshAll();
