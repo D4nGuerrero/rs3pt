@@ -48,12 +48,14 @@ describe('mobile column switcher + sorting', () => {
     expect(order()).toHaveLength(4);
   });
 
-  const choices = ['Qty', 'Entry Price', 'Guide Price', 'Live Price', 'Cost Basis', '24h Price Change', 'Value', 'Gain / Loss'];
+  const choices = ['Qty', 'Entry Price', 'Guide Price', 'Live Price', 'Live Instant Buy', 'Live Instant Sell', 'Cost Basis', '24h Price Change', '7d Price Change', '30-day Price Trend', 'Portfolio Allocation (%)', 'Value', 'Gain / Loss'];
   for (const label of choices) {
     it(`switching to ${label} keeps its header visible and sortable`, async () => {
       await chooseMetric(label);
       const th = metricHead();
-      expect(th.textContent!.trim()).toBe(label);
+      // Long menu names get a compact header on phones so the table never scrolls sideways.
+      const compact: Record<string, string> = { '24h Price Change': '24h', '7d Price Change': '7d', '30-day Price Trend': '30d', 'Live Instant Buy': 'Instant Buy', 'Live Instant Sell': 'Instant Sell', 'Portfolio Allocation (%)': 'Allocation' };
+      expect(th.textContent!.trim()).toBe(compact[label] ?? label);
       // col-extra headers are display:none at ≤760px, which made them untappable on phones.
       expect(th.classList.contains('col-extra')).toBe(false);
       expect(th.classList.contains('col-keep')).toBe(true);

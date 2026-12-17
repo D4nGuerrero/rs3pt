@@ -637,7 +637,13 @@
     .metric-label{font-size:.6rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
     .metric-value,.metric-primary .metric-value{font-size:.92rem;line-height:1.15;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
     .table-tools:not([hidden]) ~ .table-scroll .ledger thead th{padding-top:4px;}
+    .ledger.is-mobile{width:100%;table-layout:fixed;}
     .ledger.is-mobile th,.ledger.is-mobile td{padding:10px 8px;}
+    .ledger.is-mobile th.num,.ledger.is-mobile td.num{width:auto;}
+    .ledger.is-mobile thead th:last-child{width:42%;}
+    .ledger.is-mobile thead .th-sort{min-width:0;}
+    .ledger.is-mobile thead .th-sort > span{min-width:0;overflow-wrap:anywhere;}
+    .ledger.is-mobile td.item .item-date{overflow:hidden;text-overflow:ellipsis;}
     .ledger.is-mobile tr.item-row{cursor:pointer;}
     .ledger.is-mobile .detail-grid{grid-template-columns:1fr;padding-left:8px;}
     .ledger.is-mobile .detail-row:not([hidden]) td{animation:detail-in .18s ease-out;}

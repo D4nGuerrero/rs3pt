@@ -1368,7 +1368,8 @@ function sortValue(p, key, totalValue){
     case 'trend30': {
       const window = CHANGE_WINDOWS[key];
       const change = periodChange(p.name, window[0], window[1]);
-      return change ? change.pct : null;
+      // Sort by the GP amount shown in the cell (the price change), not by the percentage.
+      return change ? change.delta : null;
     }
     default: return null;
   }
@@ -1664,6 +1665,15 @@ function mobileMetric(){
   return metricOptions().find(col => col.id === id) || COLUMN_DEFS.find(col => col.id === 'gain');
 }
 function metricLabel(col){ return col.id === 'total' ? 'Value' : (col.id === 'current' ? 'Guide Price' : (col.id === 'live' ? 'Live Price' : (col.menu || col.label))); }
+/** Compact header text for the phone table, so long names ("Portfolio Allocation (%)") never widen the table. */
+function mobileHeaderLabel(col){
+  if(col.id === 'liveBuy') return 'Instant Buy';
+  if(col.id === 'liveSell') return 'Instant Sell';
+  if(col.id === 'allocation') return 'Allocation';
+  if(col.id === 'total') return 'Value';
+  if(col.id === 'current') return 'Guide Price';
+  return col.label;
+}
 function setMobileMetric(id){
   try{ localStorage.setItem(METRIC_KEY, id); }catch(e){}
   closeMetricMenu();
@@ -1742,7 +1752,8 @@ function renderMobileTable(){
   advancedMobileBtn.setAttribute('aria-pressed', adv ? 'true' : 'false');
   const headRow = document.createElement('tr');
   headRow.appendChild(headerCell({ id: 'item', label: 'Item', numeric: false, sortKey: 'name' }));
-  const metricHead = headerCell({ ...metric, label: metricLabel(metric) });
+  const metricHead = headerCell({ ...metric, label: mobileHeaderLabel(metric) });
+  if(metric.menu) metricHead.querySelector('button').title = metricLabel(metric);
   // The chosen second column is always shown on phones. Without this, columns tagged
   // col-extra (everything except Value and Gain / Loss) are hidden by the ≤760px rule
   // ".ledger .col-extra{display:none}", so their header could not be tapped to sort.
