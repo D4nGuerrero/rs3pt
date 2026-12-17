@@ -1742,7 +1742,13 @@ function renderMobileTable(){
   advancedMobileBtn.setAttribute('aria-pressed', adv ? 'true' : 'false');
   const headRow = document.createElement('tr');
   headRow.appendChild(headerCell({ id: 'item', label: 'Item', numeric: false, sortKey: 'name' }));
-  headRow.appendChild(headerCell({ ...metric, label: metricLabel(metric) }));
+  const metricHead = headerCell({ ...metric, label: metricLabel(metric) });
+  // The chosen second column is always shown on phones. Without this, columns tagged
+  // col-extra (everything except Value and Gain / Loss) are hidden by the ≤760px rule
+  // ".ledger .col-extra{display:none}", so their header could not be tapped to sort.
+  metricHead.classList.remove('col-extra');
+  metricHead.classList.add('col-keep');
+  headRow.appendChild(metricHead);
   itemsHead.replaceChildren(headRow);
   const details = mobileColumns();
   const sorted = portfolio.slice().sort((a, b) => compareItems(a, b, totals.total));
